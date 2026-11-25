@@ -12,7 +12,7 @@ using Microsoft.OData.Edm.Vocabularies;
 namespace Microsoft.OData.ModelBuilder.Core.V1
 {
     /// <summary>
-    /// A lengthy description of a model element
+    /// A long description of a model element
     /// </summary>
     public partial class LongDescriptionConfiguration : VocabularyTermConfiguration
     {
@@ -22,7 +22,7 @@ namespace Microsoft.OData.ModelBuilder.Core.V1
         public override string TermName => "Org.OData.Core.V1.LongDescription";
 
         /// <summary>
-        /// A lengthy description of a model element
+        /// A long description of a model element
         /// </summary>
         /// <param name="longDescription">The value to set</param>
         /// <returns><see cref="LongDescriptionConfiguration"/></returns>
