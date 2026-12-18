@@ -15,6 +15,15 @@ pr:
 - release-1.x
 - dev-3.x
 
+schedules:
+- cron: "0 2 * * Sat"
+  displayName: Weekly rolling build
+  branches:
+    include:
+    - main
+    - dev-3.x
+  always: true
+
 resources:
   repositories:
   - repository: self
