@@ -13,7 +13,16 @@ schedules:
   branches:
     include:
     - main
+    - release-1.x
     - dev-3.x
+- cron: "0 0 * * Sun"
+  displayName: Weekly nightly build
+  branches:
+    include:
+    - main
+    - release-1.x
+    - dev-3.x
+  always: true
 
 resources:
   repositories:

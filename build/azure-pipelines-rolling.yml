@@ -11,9 +11,22 @@ trigger:
 
 # Pull request (PR) triggers
 pr:
-- main
-- release-1.x
-- dev-3.x
+  autoCancel: false
+  branches:
+    include:
+    - main
+    - release-1.x
+    - dev-3.x
+
+schedules:
+- cron: "0 2 * * Sat"
+  displayName: Weekly rolling build
+  branches:
+    include:
+    - main
+    - release-1.x
+    - dev-3.x
+  always: true
 
 resources:
   repositories:
