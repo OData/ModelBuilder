@@ -7,11 +7,16 @@ trigger:
     include:
     - main
     - release-1.x
+    - dev-3.x
 
 # Pull request (PR) triggers
 pr:
-- main
-- release-1.x
+  autoCancel: false
+  branches:
+    include:
+    - main
+    - release-1.x
+    - dev-3.x
 
 schedules:
 - cron: "0 2 * * Sat"
@@ -19,6 +24,7 @@ schedules:
   branches:
     include:
     - main
+    - release-1.x
     - dev-3.x
   always: true
 
