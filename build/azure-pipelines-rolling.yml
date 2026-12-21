@@ -11,9 +11,22 @@ trigger:
 
 # Pull request (PR) triggers
 pr:
-- main
-- release-1.x
-- dev-3.x
+  autoCancel: false
+  branches:
+    include:
+    - main
+    - release-1.x
+    - dev-3.x
+
+schedules:
+- cron: "0 2 * * Sat"
+  displayName: Weekly rolling build
+  branches:
+    include:
+    - main
+    - release-1.x
+    - dev-3.x
+  always: true
 
 resources:
   repositories:
@@ -67,6 +80,8 @@ extends:
           inputs:
             inputType: CmdLine
             cmdLineArgs: '/F:$(Build.SourcesDirectory)/test /T:9 /Sev:"1|2" /PE:2 /O:poli_result_test.xml'
+
+        - template: /build/templates/ensure-nuget-config.yml@self
 
         - task: NuGetAuthenticate@1
           displayName: 'Authenticate to the feed'
