@@ -1,6 +1,31 @@
 # ModelBuilder cleanup and .NET 11 compatibility proposals
 
-## 1. Scope reflection snapshots to one model build
+## Review first
+
+| Proposal | Change and value | Main review question |
+| --- | --- | --- |
+| [2. CLR resolution](#mb-2) | Enumerate fallback matches once; make assembly snapshots explicit. | Are ambiguity, annotations, and late-loading behavior preserved? |
+| [3. Loader failures](#mb-3) | Replace yield-then-null-dereference behavior with a deliberate null contract. | When should failure occur, and must partial discovery remain tolerant? |
+| [5. Nullability](#mb-5) | Centralize metadata interpretation and distinguish CLR names from aliases. | Are existing required/optional rules retained? |
+| [10. .NET 11 compatibility](#mb-10) | Separate compiler, runtime, and packed-package consumer checks. | Does the existing asset build and behave correctly on each lane? |
+
+## Next decisions
+
+| Proposal | Change and value | Main review question |
+| --- | --- | --- |
+| [1. Discovery scope](#mb-1) | Reuse raw reflection inputs during one model build. | Does it save meaningful work without caching mutable decisions? |
+| [4. Graph/dispatch](#mb-4) | Reduce repeated lookups and queue entries. | Are virtual overrides, convention order, and retained types unchanged? |
+| [6. Naming](#mb-6) | Remove intermediate camel-case allocations. | Are all existing names and overrides unchanged? |
+| [7. Primitive/default values](#mb-7) | Make reverse mappings and lexical defaults explicit. | Are CLR identity, cultures, and explicit defaults preserved? |
+| [8. Generation](#mb-8) | Make resource/T4 output reproducible; explore bounded explicit registration. | Are generated APIs and runtime model annotations equivalent? |
+| [9. Validation tooling](#mb-9) | Isolate API checks and compare model semantics beyond CSDL. | Can checks fail accurately without terminating unrelated tests? |
+
+## Evidence and examples
+
+<a name="mb-1"></a>
+<details>
+<summary><strong>1. Scope reflection snapshots to one model build</strong></summary>
+
 
 **Source:** [property discovery][properties] repeatedly requests raw properties, then applies mutable exclusions and read-only rules; [ignored properties][ignored] walks entity inheritance. [Collection discovery][collection] combines interfaces with the type through `Union`; [task/enumerable discovery][enumerable] has a different policy.
 
@@ -35,7 +60,12 @@ internal sealed class ModelDiscoveryScope
 
 Create and pass this scope within `GetEdmModel`; consumers must not modify or expose the backing arrays. Keeping binding flags in the key prevents a declared-only nullability query from reusing a broader discovery result.
 
-## 2. Resolve fallback CLR matches once; make assembly lifetime explicit
+</details>
+
+<a name="mb-2"></a>
+<details>
+<summary><strong>2. Resolve fallback CLR matches once; make assembly lifetime explicit</strong></summary>
+
 
 **Source:** [CLR fallback][clr-fallback] checks `ClrTypeAnnotation` first, then counts and repeatedly queries a deferred assembly/type sequence. The [default resolver][assembly-resolver] captures assemblies at resolver construction, while conventional builders share its default instance. The [derived-type map][derived-map] is already lazy and avoids empty lists.
 
@@ -73,7 +103,12 @@ The existing file supplies imports and internal helpers.
 
 **Gates:** annotated/zero/one/multiple-match cases must retain results, null annotations and ambiguity diagnostics. Use a counting resolver to check enumeration count and exception timing. Test explicit/default snapshots, late loading, duplicate assembly inputs and collectible contexts; do not silently narrow valid derived-type discovery.
 
-## 3. Fix and test loader failure boundaries
+</details>
+
+<a name="mb-3"></a>
+<details>
+<summary><strong>3. Fix and test loader failure boundaries</strong></summary>
+
 
 **Source:** [GetLoadedTypes][loaded-types] keeps successful types from `ReflectionTypeLoadException` and skips other assembly failures. Its null-resolver branch yields a null item **and then continues into a null dereference** when enumeration resumes. A [direct loader test][loader-test] is commented out; builder constructors separately reject null resolvers.
 
@@ -81,7 +116,12 @@ The existing file supplies imports and internal helpers.
 
 **Gates:** fully enumerate the null-input case, not merely its first item. Cover partial loads with null entries, visibility filtering, null/dynamic assemblies and other skipped failures. Preserve successful discoveries and tolerant defaults. Diagnostics must be opt-in, avoid full loader-detail disclosure by default and not retain assemblies after use.
 
-## 4. Reduce model-graph work without changing dispatch semantics
+</details>
+
+<a name="mb-4"></a>
+<details>
+<summary><strong>4. Reduce model-graph work without changing dispatch semantics</strong></summary>
+
 
 **Source:** [configuration lookup][configuration-lookup] uses contains/indexer pairs and can lazily create primitive configurations. The narrower [structural/enum lookup][structural-lookup] scans virtual sequences. [Reachability pruning][reachability] marks visited configurations only after traversing edges, allowing duplicate queue entries. [Convention dispatch][convention-dispatch] interleaves type/property callbacks and snapshots properties per convention.
 
@@ -89,7 +129,12 @@ The existing file supplies imports and internal helpers.
 
 **Gates:** do not cache misses while registration remains mutable or replace the narrow lookup with a primitive-creating API. Test derived builders, late additions/removals, cycles, self-reference, diamonds, multiple roots and inheritance. Keep property snapshots where conventions can mutate configuration; verify callback order/count and the final retained model, not queue counts alone.
 
-## 5. Centralize nullability metadata while preserving the existing policy
+</details>
+
+<a name="mb-5"></a>
+<details>
+<summary><strong>5. Centralize nullability metadata while preserving the existing policy</strong></summary>
+
 
 **Source:** [property nullability][nullable-flags] reads the first compiler flag; [context nullability][nullable-context] compares CLR declared-property names with mutable EDM property names. The [shared policy][nullable-policy] handles `MaybeNull` and navigation multiplicity. [Existing tests][nullable-tests] already fix precedence for `Required`, `MaybeNull`, `AllowNull`, `NotNull` and `DisallowNull`.
 
@@ -119,7 +164,12 @@ public static class ProbeReader
 
 Use the probe alongside the existing EDM expectations; approve any intentional metadata change separately.
 
-## 6. Preserve the lower-camel-case naming contract with fewer intermediates
+</details>
+
+<a name="mb-6"></a>
+<details>
+<summary><strong>6. Preserve the lower-camel-case naming contract with fewer intermediates</strong></summary>
+
 
 **Source:** [LowerCamelCaser][camel] uses `StringBuilder` plus a suffix `Substring`; [tests][camel-tests] preserve rules that differ from some serializer naming policies.
 
@@ -156,7 +206,12 @@ internal static class ProposedCamelCase
 
 **Gates:** retain `URLValue -> urlValue`, `IOStream -> ioStream`, `MyPI -> mypi`, `ID1 -> iD1`, and unchanged `yourID`, empty and null inputs. Compare all existing cases, non-ASCII input and reflected/explicit/attribute names before measuring allocations. This API does not require .NET 11.
 
-## 7. Make primitive reverse mapping and default strings deliberate
+</details>
+
+<a name="mb-7"></a>
+<details>
+<summary><strong>7. Make primitive reverse mapping and default strings deliberate</strong></summary>
+
 
 **Source:** the [forward primitive map][primitive-map] has multiple CLR representations per EDM kind and intentionally places nondefault mappings last. [Reverse lookup][primitive-reverse] selects the first equivalent, nullability-compatible entry. [Attribute defaults][default-format] use parameterless `Value.ToString()`; [model construction][default-consumer] passes that string into the EDM property.
 
@@ -168,7 +223,12 @@ For defaults, compare invariant, `en-US` and comma-decimal cultures; cover boole
 
 Concrete candidate comparisons: `true.ToString()` produces `True`, whereas `XmlConvert.ToString(true)` produces `true`; a decimal default must not acquire a culture-specific comma. Strings, enums and date/time types need their own approved policies, not a blanket invariant `ToString`.
 
-## 8. Make generated artifacts reproducible
+</details>
+
+<a name="mb-8"></a>
+<details>
+<summary><strong>8. Make generated artifacts reproducible</strong></summary>
+
 
 **Source:** the [project][product-project] identifies resource and vocabulary custom tools and checked-in outputs. The [resource designer][resource-designer] already caches `ResourceManager` and exposes a culture override. The [vocabulary template][vocabulary-template] hard-codes the `Microsoft.OData.Edm` 9.0.0 `net10.0` asset and emits imports from a `HashSet`.
 
@@ -178,7 +238,12 @@ Concrete candidate comparisons: `true.ToString()` produces `True`, whereas `XmlC
 
 **Optional generated configuration:** prototype opt-in output for bounded, known models using existing [type/set registration][explicit-api], [key][key-api] and [property][string-property-api] APIs, making registration reviewable and potentially reducing discovery. Diagnose unsupported/custom conventions or select an explicit conventional fallback; never silently omit them. Reuse the existing construction path to preserve [CLR type/property/enum annotations][model-annotations]. Differentially verify aliases, restrictions, defaults, inheritance, bindings and customization timing; a post-generation callback is not equivalent to `OnModelCreating`. This is neither a claim of full convention equivalence nor reflection-free, trimming or NativeAOT support.
 
-## 9. Isolate public-API checks and differential model validation
+</details>
+
+<a name="mb-9"></a>
+<details>
+<summary><strong>9. Isolate public-API checks and differential model validation</strong></summary>
+
 
 **Source:** [PublicApiTest][api-test] relies on the current directory and a fixed output filename. [PublicApiHelper][api-helper] maintains shared dumper state and calls `Environment.Exit(1)` on load failure; the [test project][test-project] embeds the baseline. [Model annotations][model-annotations] include CLR mappings, query settings, restrictions and dictionary/container metadata absent from serialized CSDL.
 
@@ -188,7 +253,12 @@ Concrete candidate comparisons: `true.ToString()` produces `True`, whereas `XmlC
 
 Keep performance measurements separate from deterministic correctness CI. Use a fresh one-shot builder per sample, record SDK/runtime and cold/warm conditions, and compare allocated bytes and timing distributions. No measured saving is established by these proposals.
 
-## 10. Separate .NET 11 SDK, runtime and package-consumer checks
+</details>
+
+<a name="mb-10"></a>
+<details>
+<summary><strong>10. Separate .NET 11 SDK, runtime and package-consumer checks</strong></summary>
+
 
 **Source:** [product][product-project] and [tests][test-project] target `net10.0`. The [rolling pipeline][rolling-pipeline] already covers pushes, PRs and an always-running weekly schedule; the [nightly pipeline][nightly-pipeline] has weekday/weekly schedules and a NuGet 7.x publishing policy.
 
@@ -203,6 +273,8 @@ Keep performance measurements separate from deterministic correctness CI. Use a 
 **Action:** test ordinary runtime types, supported reflection universes and genuinely custom `Type` subclasses against the current model policy.
 
 **Gates:** a direct custom subclass without an implementation can now throw `NotSupportedException`. Framework-supplied implementations, including `TypeDelegator`, reflection-emit types and `MetadataLoadContext` types, override the method; do not label them generically broken. Correct cross-universe recognition can also return an underlying type where the old implementation returned null, so compare the generic-shape helper rather than assuming equivalence. Add an override only to an owned/supported custom subclass, and only in a .NET 11-targeted fixture. Do not catch the exception and silently treat an unknown type as nonnullable.
+
+</details>
 
 ## Sources
 
